@@ -288,7 +288,6 @@ class BermAnalysis:
             new_field_alias=f"Berm Height ({berm_unit})",
         )
 
-
         # get OID field name for berm fc
         oid_field = get_oid(berms)
 
