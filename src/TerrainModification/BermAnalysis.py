@@ -206,7 +206,7 @@ class BermAnalysis:
         set_required_parameter(parameters[11].value, parameters[12])
         set_required_parameter(parameters[11].value, parameters[13])
 
-        # toggle output dem
+        # toggle output dem path
         set_required_parameter(parameters[3].value, parameters[6])
 
         validate(parameters)
