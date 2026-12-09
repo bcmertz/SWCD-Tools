@@ -11,9 +11,8 @@
 
 import arcpy
 
-from helpers.features import is_empty
 from helpers.layers import get_oid
-from helpers.logging import log, warn
+from helpers.logging import log
 from helpers.parameter import raster_and_layer, sanitize, set_required_parameter
 from helpers.parameter import validate_spatial_reference as validate
 from helpers.rasters import pixel_type
@@ -56,66 +55,91 @@ class BermAnalysis:
         param2.value = True
 
         param3 = arcpy.Parameter(
+            displayName="Output modified DEM?",
+            name="out_dem",
+            datatype="GPBoolean",
+            parameterType="Optional",
+            direction="Input")
+        param3.value = False
+
+        param4 = arcpy.Parameter(
             displayName="Analysis Area",
             name="analysis_area",
             datatype="GPExtent",
             parameterType="Required",
             direction="Input")
-        param3.controlCLSID = '{15F0D1C1-F783-49BC-8D16-619B8E92F668}'
+        param4.controlCLSID = '{15F0D1C1-F783-49BC-8D16-619B8E92F668}'
 
-        param4 = arcpy.Parameter(
-            displayName="Output Features",
+        param5 = arcpy.Parameter(
+            displayName="Output Feature - Backwatered Area",
             name="out_features",
             datatype="DEFeatureClass",
             direction="Output")
-        param4.parameterDependencies = [param0.name]
-        param4.schema.clone = True
+        param5.parameterDependencies = [param0.name]
+        param5.schema.clone = True
 
-        param5 = arcpy.Parameter(
+        param6 = arcpy.Parameter(
+            displayName="Output Raster - Modified DEM",
+            name="dem_output",
+            parameterType="Optional",
+            datatype="DEFeatureClass",
+            direction="Output")
+        param6.parameterDependencies = [param0.name]
+        param6.schema.clone = True
+
+        param7 = arcpy.Parameter(
             displayName="Berm",
             name="berm",
             datatype="GPFeatureLayer",
             parameterType="Required",
             direction="Input")
-        param5.filter.list = ["Polyline"]
-        param5.controlCLSID = '{60061247-BCA8-473E-A7AF-A2026DDE1C2D}' # allows line creation
+        param7.filter.list = ["Polyline"]
+        param7.controlCLSID = '{60061247-BCA8-473E-A7AF-A2026DDE1C2D}' # allows line creation
 
-        param6 = arcpy.Parameter(
+        param8 = arcpy.Parameter(
+            displayName="Process all berm features together?",
+            name="combine",
+            datatype="GPBoolean",
+            parameterType="Optional",
+            direction="Input")
+        param8.value = True
+
+        param9 = arcpy.Parameter(
             displayName="Specify berm height?",
             name="supply_berm_height",
             datatype="GPBoolean",
             parameterType="Optional",
             direction="Input")
 
-        param7 = arcpy.Parameter(
+        param10 = arcpy.Parameter(
             displayName="Max Berm Height",
             name="berm_height",
             datatype="GPLinearUnit",
             parameterType="Optional",
             direction="Input")
 
-        param8 = arcpy.Parameter(
+        param11 = arcpy.Parameter(
             displayName="Add depth contours?",
             name="contours",
             datatype="GPBoolean",
             parameterType="Optional",
             direction="Input")
 
-        param9 = arcpy.Parameter(
+        param12 = arcpy.Parameter(
             displayName="Contour interval",
             name="contour_interval",
             datatype="GPLinearUnit",
             parameterType="Optional",
             direction="Input")
 
-        param10 = arcpy.Parameter(
+        param13 = arcpy.Parameter(
             displayName="Output Contour Feature",
             name="contour_output",
             parameterType="Optional",
             datatype="DEFeatureClass",
             direction="Output")
 
-        params = [param0, param1, param2, param3, param4, param5, param6, param7, param8, param9, param10]
+        params = [param0, param1, param2, param3, param4, param5, param6, param7, param8, param9, param10, param11, param12, param13]
         return params
 
     def isLicensed(self):
@@ -140,38 +164,50 @@ class BermAnalysis:
                 parameters[1].enabled = False
                 parameters[1].value = None
 
-        if not parameters[6].hasBeenValidated:
-            if parameters[6].value:
-                parameters[7].enabled = True
+        if not parameters[9].hasBeenValidated:
+            if parameters[9].value:
+                parameters[10].enabled = True
             else:
-                parameters[7].enabled = False
+                parameters[10].enabled = False
 
         # default berm height
-        if parameters[7].value is None:
-            parameters[7].value = "6 FeetUS"
+        if parameters[10].value is None:
+            parameters[10].value = "6 FeetUS"
 
         # default contour interval
-        if parameters[9].value is None:
-            parameters[9].value = "1 FeetUS"
+        if parameters[12].value is None:
+            parameters[12].value = "1 FeetUS"
 
         # toggle asking for default contour interval and output
-        if not parameters[8].hasBeenValidated:
-            if parameters[8].value:
-                parameters[9].enabled = True
-                parameters[10].enabled = True
-                if parameters[4].value:
-                    parameters[10].value = parameters[4].valueAsText + "_contours_" + sanitize(parameters[9].valueAsText)
+        if not parameters[11].hasBeenValidated:
+            if parameters[11].value:
+                parameters[12].enabled = True
+                parameters[13].enabled = True
+                if parameters[5].value:
+                    parameters[13].value = parameters[5].valueAsText + "_contours_" + sanitize(parameters[12].valueAsText)
             else:
-                parameters[9].enabled = False
-                parameters[10].enabled = False
-                parameters[10].value = None # clear its value so we don't overwrite existing features while disabled
+                parameters[12].enabled = False
+                parameters[13].enabled = False
+                parameters[13].value = None # clear its value so we don't overwrite existing features while disabled
 
+        # toggle asking for dem output path
+        if not parameters[3].hasBeenValidated:
+            if parameters[3].value:
+                parameters[6].enabled = True
+                if parameters[5].value:
+                    parameters[6].value = parameters[5].valueAsText + "_dem"
+            else:
+                parameters[6].enabled = False
+                parameters[6].value = None
 
     def updateMessages(self, parameters):
         """Modify the messages created by internal validation for each tool parameter."""
-        # make optional parameters[9,10] required based off of parameters[8]
-        set_required_parameter(parameters[8].value, parameters[9])
-        set_required_parameter(parameters[8].value, parameters[10])
+        # make optional parameters[10,11] required based off of parameters[8]
+        set_required_parameter(parameters[11].value, parameters[12])
+        set_required_parameter(parameters[11].value, parameters[13])
+
+        # toggle output dem path
+        set_required_parameter(parameters[3].value, parameters[6])
 
         validate(parameters)
 
@@ -188,19 +224,22 @@ class BermAnalysis:
         dem, _ = raster_and_layer(parameters[0].value)
         z_unit = SPATIAL_UNITS[parameters[1].value].to_linear()
         fill_depressions = parameters[2].value
-        extent = parameters[3].value
-        output_file = parameters[4].valueAsText
-        berms = parameters[5].value
+        output_dem = parameters[3].value
+        extent = parameters[4].value
+        output_file = parameters[5].valueAsText
+        output_dem_path = parameters[6].valueAsText
+        berms = parameters[7].value
+        process_together = parameters[8].value
         # optionally specify berm height
-        supply_berm_height_bool = parameters[6].value
+        supply_berm_height_bool = parameters[9].value
         berm_unit = LINEAR_UNITS["Feet"]
         if supply_berm_height_bool:
-            berm_measurement = Distance(parameters[7].valueAsText)
+            berm_measurement = Distance(parameters[10].valueAsText)
             berm_unit = berm_measurement.unit
         # optionally specify contour interval
-        contour_bool = parameters[8].value
-        contour_interval = Distance(parameters[9].valueAsText).to_unit(z_unit).length if contour_bool else None
-        contour_output = parameters[10].valueAsText
+        contour_bool = parameters[11].value
+        contour_interval = Distance(parameters[12].valueAsText).to_unit(z_unit).length if contour_bool else None
+        contour_output = parameters[13].valueAsText
 
         # set analysis extent
         arcpy.env.extent = extent
@@ -249,7 +288,6 @@ class BermAnalysis:
             new_field_alias=f"Berm Height ({berm_unit})",
         )
 
-
         # get OID field name for berm fc
         oid_field = get_oid(berms)
 
@@ -262,10 +300,10 @@ class BermAnalysis:
         except Exception:
             expression = "*"
 
-        # iterate through berms
+        # iterate through berms and create mosaic raster of DEM with berms burned in
         with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
             for berm in cursor:
-                # log to user
+                # log to user which berm is being processed
                 oid_value = berm[0]
                 log(f"-------------- processing berm, ID: {oid_value} --------------")
 
@@ -310,7 +348,6 @@ class BermAnalysis:
                 else:
                     # zonal statistics
                     log("creating max berm height raster")
-
                     out_raster = arcpy.sa.ZonalStatistics(
                         in_zone_data=scratch_berm,
                         zone_field=scratch_oid,
@@ -419,15 +456,19 @@ class BermAnalysis:
                     berm[1] = berm_measurement.length
                     cursor.updateRow(berm)
 
-        # cleanup
-        log("deleting unneeded data")
-        empty_workspace(arcpy.env.scratchGDB, keep=[])
-
         # finish up
         log("finishing up")
         active_map.addDataFromPath(output_file)
         if contour_bool:
             active_map.addDataFromPath(contour_output)
+        if output_dem:
+            # copy mosaic to output_dem_path and add to map
+            arcpy.management.CopyRaster(scratch_mosaic_raster, output_dem_path)
+            active_map.addDataFromPath(output_dem_path)
+
+        # cleanup
+        log("deleting unneeded data")
+        empty_workspace(arcpy.env.scratchGDB, keep=[])
 
         # save project
         log("saving project")
