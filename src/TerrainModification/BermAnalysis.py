@@ -348,7 +348,6 @@ class BermAnalysis:
                 else:
                     # zonal statistics
                     log("creating max berm height raster")
-
                     out_raster = arcpy.sa.ZonalStatistics(
                         in_zone_data=scratch_berm,
                         zone_field=scratch_oid,
