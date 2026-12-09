@@ -178,15 +178,6 @@ class BermAnalysis:
         if parameters[12].value is None:
             parameters[12].value = "1 FeetUS"
 
-        # toggle option asking for output DEM
-        if not parameters[8].hasBeenValidated:
-            if parameters[8].value:
-                parameters[3].enabled = True
-                parameters[3].value = False
-            else:
-                parameters[3].enabled = False
-                parameters[3].value = False
-
         # toggle asking for default contour interval and output
         if not parameters[11].hasBeenValidated:
             if parameters[11].value:
