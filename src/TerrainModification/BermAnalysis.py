@@ -300,10 +300,10 @@ class BermAnalysis:
         except Exception:
             expression = "*"
 
-        # iterate through berms
+        # iterate through berms and create mosaic raster of DEM with berms burned in
         with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
             for berm in cursor:
-                # log to user
+                # log to user which berm is being processed
                 oid_value = berm[0]
                 log(f"-------------- processing berm, ID: {oid_value} --------------")
 
