@@ -11,9 +11,8 @@
 
 import arcpy
 
-from helpers.features import is_empty
 from helpers.layers import get_oid
-from helpers.logging import log, warn
+from helpers.logging import log
 from helpers.parameter import raster_and_layer, sanitize, set_required_parameter
 from helpers.parameter import validate_spatial_reference as validate
 from helpers.rasters import pixel_type
