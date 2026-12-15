@@ -221,7 +221,9 @@ class BermAnalysis:
         spatial_reference = arcpy.SpatialReference(spatial_reference_name)
 
         log("reading in parameters")
-        dem, _ = raster_and_layer(parameters[0].value)
+        dem, dem_layer = raster_and_layer(parameters[0].value)
+        if dem_layer:
+            dem_symbology = dem_layer.symbology
         z_unit = SPATIAL_UNITS[parameters[1].value].to_linear()
         fill_depressions = parameters[2].value
         output_dem = parameters[3].value
@@ -465,6 +467,10 @@ class BermAnalysis:
             # copy mosaic to output_dem_path and add to map
             arcpy.management.CopyRaster(scratch_mosaic_raster, output_dem_path)
             active_map.addDataFromPath(output_dem_path)
+
+            if dem_layer:
+                log("setting symbology to layer")
+                out_dem.symbology = dem_symbology
 
         # cleanup
         log("deleting unneeded data")
