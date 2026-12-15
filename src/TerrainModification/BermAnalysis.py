@@ -250,12 +250,23 @@ class BermAnalysis:
         log("creating scratch variables")
         scratch_zonal_statistics = arcpy.CreateScratchName("zon_stat", data_type="RasterDataset", workspace=arcpy.env.scratchGDB)
         scratch_dem_mask = arcpy.CreateScratchName("dem_mask", data_type="RasterDataset", workspace=arcpy.env.scratchGDB)
-        scratch_mosaic_raster = arcpy.CreateScratchName("mos_ras", data_type="RasterDataset", workspace=arcpy.env.scratchGDB)
-        scratch_contour = arcpy.CreateScratchName("contour", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_effective_berm = arcpy.CreateScratchName("effective_berm", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_output = arcpy.CreateScratchName("output", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
         scratch_berm = arcpy.CreateScratchName("berm", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_raster_calculator = arcpy.CreateScratchName("calc", data_type="RasterDataset", workspace=arcpy.env.scratchGDB)
+        scratch_mosaic_raster = arcpy.management.CreateRasterDataset(
+            out_path=arcpy.env.scratchGDB,
+            out_name="mos_ras",
+            pixel_type=pixel_type(dem),
+            number_of_bands=dem.bandCount,
+            cellsize=dem.meanCellHeight,
+            raster_spatial_reference=dem.spatialReference,
+        )
+
+        if fill_depressions:
+            # fill pre-exisiting depressions
+            log("filling depressions in DEM")
+            dem = arcpy.sa.Fill(
+                in_surface_raster=dem,
+                z_limit=None
+            )
 
         log("creating output feature classes")
         # create flooded area output
@@ -270,10 +281,10 @@ class BermAnalysis:
 
         # create contour output
         if contour_bool and not arcpy.Exists(contour_output):
-            out_name = contour_output.split("\\")[-1]
+            contour_name = contour_output.split("\\")[-1]
             arcpy.management.CreateFeatureclass(
                 out_path=arcpy.env.workspace,
-                out_name=out_name,
+                out_name=contour_name,
                 geometry_type="POLYLINE",
                 spatial_reference=spatial_reference
             )
@@ -303,7 +314,9 @@ class BermAnalysis:
             expression = "*"
 
         # iterate through berms and create mosaic raster of DEM with berms burned in
-        with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
+        # scratch_mosaic_raster = dem
+        scratch_mosaic_raster = arcpy.management.Mosaic([dem], scratch_mosaic_raster)
+        with arcpy.da.SearchCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
             for berm in cursor:
                 # log to user which berm is being processed
                 oid_value = berm[0]
@@ -319,142 +332,136 @@ class BermAnalysis:
                 if supply_berm_height_bool:
                     # find minimum berm elevation
                     log("setting berm elevation")
-                    out_raster = arcpy.sa.ZonalStatistics(
+                    min = arcpy.sa.ZonalStatistics(
                         in_zone_data=scratch_berm,
                         zone_field=scratch_oid,
                         in_value_raster=dem,
                         statistics_type="MINIMUM",
                     )
-                    out_raster.save(scratch_dem_mask)
-                    berm_elevation = Distance(out_raster.minimum, z_unit).to_unit(berm_unit).length
+                    min.save(scratch_dem_mask)
+                    berm_elevation = Distance(min.minimum, z_unit).to_unit(berm_unit).length
 
                     # clip original dem to berm area
                     log("clipping dem to berm")
-                    out_raster = arcpy.sa.ExtractByMask(
+                    mask = arcpy.sa.ExtractByMask(
                         in_raster=dem,
                         in_mask_data=scratch_berm,
                         extraction_area="INSIDE",
                     )
-                    out_raster.save(scratch_dem_mask)
+                    mask.save(scratch_dem_mask)
 
                     # adjust elevations under berm to berm elevation, leave alone higher ones
                     # if DEM > berm elev, keep, else use berm elev
                     log("adjusting dem to berm elevations")
-                    output_raster = arcpy.sa.Con(
+                    con = arcpy.sa.Con(
                         in_conditional_raster=scratch_dem_mask,
                         in_true_raster_or_constant=scratch_dem_mask,
                         in_false_raster_or_constant=berm_elevation,
                         where_clause=f"VALUE > {berm_elevation}"
                     )
-                    output_raster.save(scratch_zonal_statistics)
+                    con.save(scratch_zonal_statistics)
                 else:
                     # zonal statistics
                     log("creating max berm height raster")
-                    out_raster = arcpy.sa.ZonalStatistics(
+                    max = arcpy.sa.ZonalStatistics(
                         in_zone_data=scratch_berm,
                         zone_field=scratch_oid,
                         in_value_raster=dem,
                         statistics_type="MAXIMUM",
                     )
-                    out_raster.save(scratch_zonal_statistics)
+                    max.save(scratch_zonal_statistics)
 
-                # mosaic to new raster
-                log("mosaic to new raster")
-                arcpy.management.MosaicToNewRaster(
-                    input_rasters=[dem, scratch_zonal_statistics],
-                    output_location=arcpy.env.scratchGDB,
-                    raster_dataset_name_with_extension=scratch_mosaic_raster.split("\\")[-1],
-                    pixel_type=pixel_type(dem),
-                    number_of_bands=dem.bandCount,
-                    mosaic_method="LAST",
-                    mosaic_colormap_mode="FIRST"
-                )
+                if process_together:
+                    # mosaic to new raster
+                    log("mosaic berm raster to DEM")
+                    scratch_mosaic_raster = arcpy.Raster(
+                        arcpy.management.Mosaic(
+                            inputs=[scratch_mosaic_raster, scratch_zonal_statistics],
+                            target=scratch_mosaic_raster
+                        )
+                    )
+                else:
+                    # mosaic to new raster
+                    log("mosaic berm raster to DEM")
+                    mosaic = arcpy.Raster(
+                        arcpy.management.Mosaic(
+                            inputs=[dem, scratch_zonal_statistics],
+                            target=scratch_mosaic_raster,
+                            mosaic_type="LAST",
+                            colormap="FIRST"
+                        )
+                    )
 
-                # fill mosaic
-                log("filling mosaic")
-                scratch_fill_mosaic = arcpy.sa.Fill(
-                    in_surface_raster=scratch_mosaic_raster,
-                    z_limit=None
-                )
-
-                if fill_depressions:
-                    # fill pre-exisiting depressions
-                    log("filling depressions in original DEM")
-                    scratch_fill_dem = arcpy.sa.Fill(
-                        in_surface_raster=dem,
+                    # fill mosaic
+                    log("filling mosaic")
+                    fill = arcpy.sa.Fill(
+                        in_surface_raster=mosaic,
                         z_limit=None
                     )
 
-                    # raster calculator
-                    log("calculate elevation differences")
-                    scratch_raster_calculator = scratch_fill_mosaic - scratch_fill_dem
-                else:
-                    # raster calculator
-                    log("calculate elevation differences")
-                    calc = scratch_fill_mosaic - dem
-                    calc.save(scratch_raster_calculator)
+                    log("add backwatered areas to output raster")
+                    diff = fill - dem
+                    scratch_mosaic_raster = scratch_mosaic_raster + diff
 
-                if contour_bool:
-                    log("calculating contours")
-                    arcpy.sa.Contour(
-                        in_raster=scratch_raster_calculator,
-                        out_polyline_features=scratch_contour,
-                        contour_interval=contour_interval,
-                        base_contour=0,
+        if process_together:
+            # fill mosaic
+            log("filling mosaic")
+            scratch_mosaic_raster = arcpy.sa.Fill(
+                in_surface_raster=scratch_mosaic_raster,
+                z_limit=None
+            )
+
+        log("calculate elevation differences")
+        diff = scratch_mosaic_raster - dem
+
+        # con
+        log("find all positive values")
+        diff_con = arcpy.sa.Con(
+            in_conditional_raster=diff,
+            in_true_raster_or_constant=1,
+            in_false_raster_or_constant=None,
+            where_clause="VALUE <> 0"
+        )
+
+        # raster to polygon
+        log("raster to polygon")
+        arcpy.conversion.RasterToPolygon(
+            in_raster=diff_con,
+            out_polygon_features=output_file,
+            simplify="SIMPLIFY",
+            raster_field="Value",
+            create_multipart_features="SINGLE_OUTER_PART",
+            max_vertices_per_feature=None
+        )
+
+        # calculate additional outputs if needed
+        if contour_bool:
+            log("calculating contours")
+            arcpy.sa.Contour(
+                in_raster=diff,
+                out_polyline_features=contour_output,
+                contour_interval=contour_interval,
+                base_contour=0,
+            )
+
+        # get berm heights if not supplied
+        if not supply_berm_height_bool:
+            log("calculating berm heights")
+
+            # iterate through berms
+            with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
+                for berm in cursor:
+                    berm_raster = arcpy.sa.ZonalStatistics(
+                        in_zone_data=berm,
+                        zone_field="OBJECTID",
+                        in_value_raster=diff,
+                        statistics_type="MAXIMUM",
                     )
+                    berm_measurement = Distance(berm_raster.maximum, z_unit).to_unit(berm_unit)
 
-                    # append contour outputs contour_output
-                    log("appending contour output to feature class")
-                    arcpy.management.Append(scratch_contour, contour_output, "NO_TEST")
-
-                # con
-                log("find all positive values")
-                scratch_con = arcpy.sa.Con(
-                    in_conditional_raster=scratch_raster_calculator,
-                    in_true_raster_or_constant=1,
-                    in_false_raster_or_constant=None,
-                    where_clause="VALUE <> 0"
-                )
-
-                # raster to polygon
-                log("raster to polygon")
-                arcpy.conversion.RasterToPolygon(
-                    in_raster=scratch_con,
-                    out_polygon_features=scratch_output,
-                    simplify="SIMPLIFY",
-                    raster_field="Value",
-                    create_multipart_features="SINGLE_OUTER_PART",
-                    max_vertices_per_feature=None
-                )
-
-                # append output polygon to output_file
-                log("appending output to output feature class")
-                arcpy.management.Append(scratch_output, output_file, "NO_TEST")
-
-                # get berm height if not supplied
-                if not supply_berm_height_bool:
-                    log("calculating berm height")
-                    arcpy.analysis.Clip(
-                        in_features=scratch_berm,
-                        clip_features=scratch_output,
-                        out_feature_class=scratch_effective_berm,
-                        cluster_tolerance=None
-                    )
-                    if is_empty(scratch_effective_berm):
-                        warn(f"berm ID {oid_value} created no backwatered area, cannot calculate height")
-                    else:
-                        berm_raster = arcpy.sa.ZonalStatistics(
-                            in_zone_data=scratch_effective_berm,
-                            zone_field="OBJECTID",
-                            in_value_raster=dem,
-                            statistics_type="RANGE",
-                        )
-                        berm_measurement = Distance(berm_raster.maximum, z_unit).to_unit(berm_unit)
-                        log("berm height: ", berm_measurement)
-
-                # add height to berm
-                if berm_measurement:
-                    log("adding berm height to berm feature attribute table")
+                    # add height to berm
+                    log(berm_measurement)
+                    log(f"adding berm {berm[0]} height: {berm_measurement}, to attribute table")
                     berm[1] = berm_measurement.length
                     cursor.updateRow(berm)
 
@@ -465,8 +472,8 @@ class BermAnalysis:
             active_map.addDataFromPath(contour_output)
         if output_dem:
             # copy mosaic to output_dem_path and add to map
-            arcpy.management.CopyRaster(scratch_mosaic_raster, output_dem_path)
-            active_map.addDataFromPath(output_dem_path)
+            scratch_mosaic_raster.save(output_dem_path)
+            out_dem = active_map.addDataFromPath(output_dem_path)
 
             if dem_layer:
                 log("setting symbology to layer")
