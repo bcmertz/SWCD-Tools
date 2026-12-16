@@ -297,7 +297,7 @@ class BermAnalysis:
             selection_tuple = tuple(selection_set)
             selection = "("+",".join([str(i) for i in selection_tuple])+")"
             expression = f"{arcpy.AddFieldDelimiters(berms,oid_field)} IN{selection}"
-        except Exception:
+        except TypeError:
             expression = "*"
 
         # iterate through berms and create mosaic raster of DEM with berms burned in
