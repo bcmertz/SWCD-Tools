@@ -156,7 +156,7 @@ class ImageDifferencing:
             else:
                 parameters[5].enabled = False
 
-        # toggle asking for default contour interval and output
+        # toggle asking for cloud mask
         if not parameters[7].hasBeenValidated:
             if parameters[7].value:
                 parameters[8].enabled = True

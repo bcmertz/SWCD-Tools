@@ -57,6 +57,22 @@ def list_user_fields(fc) -> set[str]:
     return {f for f in arcpy.ListFields(fc) if not f.required}
 
 
+def unique_field_name(fc, orig_field_name: str) -> str:
+    """Return a unique field name.
+    Keyword Arguments:
+    fc -- input feature class
+    orig_field_name -- field name to make unique
+    """
+    field_name = orig_field_name
+    field_names = [f.name for f in arcpy.ListFields(fc)]
+    hash = 0
+    while field_name in field_names:
+        field_name = orig_field_name + str(hash)
+        hash += 1
+
+    return field_name
+
+
 def delete_field_safely(fc, field_name: str | list[str] | set[str], method: Literal["DELETE_FIELDS", "KEEP_FIELDS"] = "DELETE_FIELDS") -> None:
     """Delete fields safely by removing required fields from consideration."""
     field_names = set(field_name)
