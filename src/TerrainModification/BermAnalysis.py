@@ -382,10 +382,7 @@ class BermAnalysis:
 
                     # fill mosaic
                     log("filling mosaic")
-                    fill = arcpy.sa.Fill(
-                        in_surface_raster=mosaic,
-                        z_limit=None
-                    )
+                    fill = arcpy.sa.Fill(mosaic)
 
                     log("add backwatered areas to output raster")
                     diff = fill - dem
@@ -418,13 +415,11 @@ class BermAnalysis:
                     berm[1] = berm_measurement
                     cursor.updateRow(berm)
 
+        # done iterating through berms, finalize processing
         if process_together:
             # fill mosaic
             log("filling mosaic")
-            scratch_mosaic_raster = arcpy.sa.Fill(
-                in_surface_raster=scratch_mosaic_raster,
-                z_limit=None
-            )
+            scratch_mosaic_raster = arcpy.sa.Fill(scratch_mosaic_raster)
 
         log("calculate elevation differences")
         diff = scratch_mosaic_raster - dem
