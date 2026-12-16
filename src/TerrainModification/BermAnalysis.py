@@ -98,26 +98,27 @@ class BermAnalysis:
         param7.controlCLSID = '{60061247-BCA8-473E-A7AF-A2026DDE1C2D}' # allows line creation
 
         param8 = arcpy.Parameter(
+            displayName="Berm height field",
+            name="berm_height_field",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+
+        param9 = arcpy.Parameter(
+            displayName="Berm Height Unit",
+            name="height_unit",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+        param9.filter.list = list(LINEAR_UNITS)
+
+        param10 = arcpy.Parameter(
             displayName="Process all berm features together?",
             name="combine",
             datatype="GPBoolean",
             parameterType="Optional",
             direction="Input")
-        param8.value = True
-
-        param9 = arcpy.Parameter(
-            displayName="Specify berm height?",
-            name="supply_berm_height",
-            datatype="GPBoolean",
-            parameterType="Optional",
-            direction="Input")
-
-        param10 = arcpy.Parameter(
-            displayName="Max Berm Height",
-            name="berm_height",
-            datatype="GPLinearUnit",
-            parameterType="Optional",
-            direction="Input")
+        param10.value = True
 
         param11 = arcpy.Parameter(
             displayName="Add depth contours?",
@@ -165,15 +166,25 @@ class BermAnalysis:
                 parameters[1].enabled = False
                 parameters[1].value = None
 
-        if not parameters[9].hasBeenValidated:
-            if parameters[9].value:
-                parameters[10].enabled = True
+        # if berm feature class supplied, give options for berm height field
+        if not parameters[7].hasBeenValidated:
+            if parameters[7].value:
+                parameters[8].enabled = True
+                parameters[8].value = None
+                fields = [f.name for f in arcpy.ListFields(parameters[7].value)]
+                parameters[8].filter.list = fields
             else:
-                parameters[10].enabled = False
+                parameters[8].enabled = False
+                parameters[8].value = None
 
-        # default berm height
-        if parameters[10].value is None:
-            parameters[10].value = "6 FeetUS"
+        # if berm height field is supplied, force user to choose height unit
+        if not parameters[8].hasBeenValidated:
+            if parameters[8].value:
+                parameters[9].enabled = True
+                parameters[9].value = None
+            else:
+                parameters[9].enabled = False
+                parameters[9].value = None
 
         # default contour interval
         if parameters[12].value is None:
@@ -210,6 +221,9 @@ class BermAnalysis:
         # toggle output dem path
         set_required_parameter(parameters[3].value, parameters[6])
 
+        # require berm height field unit when field is supplied
+        set_required_parameter(parameters[8].value, parameters[9])
+
         validate(parameters)
 
     @reload_module(__name__)
@@ -230,13 +244,11 @@ class BermAnalysis:
         output_file = parameters[5].valueAsText
         output_dem_path = parameters[6].valueAsText
         berms = parameters[7].value
-        process_together = parameters[8].value
-        # optionally specify berm height
-        supply_berm_height_bool = parameters[9].value
-        berm_unit = LINEAR_UNITS["Feet"]
-        if supply_berm_height_bool:
-            berm_measurement = Distance(parameters[10].valueAsText)
-            berm_unit = berm_measurement.unit
+        berm_height_field = parameters[8].valueAsText
+        berm_unit = z_unit
+        if berm_height_field:
+            berm_unit = LINEAR_UNITS(parameters[9].valueAsText)
+        process_together = parameters[10].value
         # optionally specify contour interval
         contour_bool = parameters[11].value
         contour_interval = Distance(parameters[12].valueAsText).to_unit(z_unit).length if contour_bool else None
@@ -266,8 +278,6 @@ class BermAnalysis:
                 in_surface_raster=dem,
                 z_limit=None
             )
-            # add contour field
-            arcpy.management.AddField(contour_output, "Contour", "DOUBLE")
 
         # add berm height field to berm fc
         if not berm_height_field:
@@ -306,7 +316,8 @@ class BermAnalysis:
 
                 # if berm height is supplied, add it to the lowest elevation to get the flat berm elevation
                 scratch_oid = get_oid(scratch_berm)
-                if supply_berm_height_bool:
+                berm_height = berm[1]
+                if berm_height:
                     # find minimum berm elevation
                     log("setting berm elevation")
                     min = arcpy.sa.ZonalStatistics(
@@ -316,7 +327,7 @@ class BermAnalysis:
                         statistics_type="MINIMUM",
                     )
                     min.save(scratch_dem_mask)
-                    berm_elevation = Distance(min.minimum, z_unit).to_unit(berm_unit).length
+                    berm_elevation = (Distance(min.minimum, z_unit) + Distance(berm_height, berm_unit)).length
 
                     # clip original dem to berm area
                     log("clipping dem to berm")
@@ -381,7 +392,7 @@ class BermAnalysis:
                     scratch_mosaic_raster = scratch_mosaic_raster + diff
 
                 # get maximum berm height
-                if not supply_berm_height_bool:
+                if not berm_height:
                     log("calculating berm height")
                     try:
                         diff_max = arcpy.sa.ZonalStatistics(
