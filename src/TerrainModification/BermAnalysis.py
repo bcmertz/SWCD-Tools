@@ -217,8 +217,6 @@ class BermAnalysis:
         # Setup
         log("setting up project")
         project, active_map = setup()
-        spatial_reference_name = active_map.spatialReference.name
-        spatial_reference = arcpy.SpatialReference(spatial_reference_name)
 
         log("reading in parameters")
         dem, dem_layer = raster_and_layer(parameters[0].value)
@@ -268,25 +266,8 @@ class BermAnalysis:
                 z_limit=None
             )
 
-        log("creating output feature classes")
-        # create flooded area output
-        if not arcpy.Exists(output_file):
-            out_name = output_file.split("\\")[-1]
-            arcpy.management.CreateFeatureclass(
-                out_path=arcpy.env.workspace,
-                out_name=out_name,
-                geometry_type="POLYGON",
-                spatial_reference=spatial_reference
             )
 
-        # create contour output
-        if contour_bool and not arcpy.Exists(contour_output):
-            contour_name = contour_output.split("\\")[-1]
-            arcpy.management.CreateFeatureclass(
-                out_path=arcpy.env.workspace,
-                out_name=contour_name,
-                geometry_type="POLYLINE",
-                spatial_reference=spatial_reference
             )
             # add contour field
             arcpy.management.AddField(contour_output, "Contour", "DOUBLE")
