@@ -277,7 +277,7 @@ class BermAnalysis:
             dem = arcpy.sa.Fill(dem)
 
         # add berm height field to berm fc
-        if not berm_height_field:
+        if berm_height_field is None:
             berm_height_field = unique_field_name(berms, "height")
             log(f"adding berm height field - {berm_height_field}")
 
