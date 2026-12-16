@@ -266,10 +266,6 @@ class BermAnalysis:
                 in_surface_raster=dem,
                 z_limit=None
             )
-
-            )
-
-            )
             # add contour field
             arcpy.management.AddField(contour_output, "Contour", "DOUBLE")
 
@@ -296,7 +292,6 @@ class BermAnalysis:
             expression = "*"
 
         # iterate through berms and create mosaic raster of DEM with berms burned in
-        # scratch_mosaic_raster = dem
         scratch_mosaic_raster = arcpy.management.Mosaic([dem], scratch_mosaic_raster)
         with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
             for berm in cursor:
