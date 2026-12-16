@@ -244,7 +244,7 @@ class BermAnalysis:
         output_file = parameters[5].valueAsText
         output_dem_path = parameters[6].valueAsText
         berms = parameters[7].value
-        berm_height_field = parameters[8].valueAsText
+        berm_height_field = parameters[8].value
         berm_unit = z_unit
         if berm_height_field:
             berm_unit = LINEAR_UNITS(parameters[9].valueAsText)
