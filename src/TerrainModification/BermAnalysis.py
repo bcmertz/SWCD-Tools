@@ -316,7 +316,7 @@ class BermAnalysis:
         # iterate through berms and create mosaic raster of DEM with berms burned in
         # scratch_mosaic_raster = dem
         scratch_mosaic_raster = arcpy.management.Mosaic([dem], scratch_mosaic_raster)
-        with arcpy.da.SearchCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
+        with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
             for berm in cursor:
                 # log to user which berm is being processed
                 oid_value = berm[0]
@@ -403,6 +403,33 @@ class BermAnalysis:
                     diff = fill - dem
                     scratch_mosaic_raster = scratch_mosaic_raster + diff
 
+                # get maximum berm height
+                if not supply_berm_height_bool:
+                    log("calculating berm height")
+                    try:
+                        diff_max = arcpy.sa.ZonalStatistics(
+                            in_zone_data=scratch_berm,
+                            zone_field=scratch_oid,
+                            in_value_raster=diff,
+                            statistics_type="MAXIMUM",
+                        )
+                    except UnboundLocalError:
+                        diff = scratch_mosaic_raster - dem
+
+                        diff_max = arcpy.sa.ZonalStatistics(
+                            in_zone_data=scratch_berm,
+                            zone_field=scratch_oid,
+                            in_value_raster=diff,
+                            statistics_type="MAXIMUM",
+                        )
+
+                    berm_measurement = round(Distance(diff_max.maximum, z_unit).to_unit(berm_unit).length, 2)
+
+                    # add height to berm
+                    log(f"adding berm {berm[0]} height: {berm_measurement} {berm_unit}, to attribute table")
+                    berm[1] = berm_measurement
+                    cursor.updateRow(berm)
+
         if process_together:
             # fill mosaic
             log("filling mosaic")
@@ -443,27 +470,6 @@ class BermAnalysis:
                 contour_interval=contour_interval,
                 base_contour=0,
             )
-
-        # get berm heights if not supplied
-        if not supply_berm_height_bool:
-            log("calculating berm heights")
-
-            # iterate through berms
-            with arcpy.da.UpdateCursor(berms, [oid_field, berm_height_field], expression, spatial_filter=extent.polygon) as cursor:
-                for berm in cursor:
-                    berm_raster = arcpy.sa.ZonalStatistics(
-                        in_zone_data=berm,
-                        zone_field="OBJECTID",
-                        in_value_raster=diff,
-                        statistics_type="MAXIMUM",
-                    )
-                    berm_measurement = Distance(berm_raster.maximum, z_unit).to_unit(berm_unit)
-
-                    # add height to berm
-                    log(berm_measurement)
-                    log(f"adding berm {berm[0]} height: {berm_measurement}, to attribute table")
-                    berm[1] = berm_measurement.length
-                    cursor.updateRow(berm)
 
         # finish up
         log("finishing up")
