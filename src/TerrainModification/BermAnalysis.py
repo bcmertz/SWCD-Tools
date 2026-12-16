@@ -274,10 +274,7 @@ class BermAnalysis:
         if fill_depressions:
             # fill pre-exisiting depressions
             log("filling depressions in DEM")
-            dem = arcpy.sa.Fill(
-                in_surface_raster=dem,
-                z_limit=None
-            )
+            dem = arcpy.sa.Fill(dem)
 
         # add berm height field to berm fc
         if not berm_height_field:
