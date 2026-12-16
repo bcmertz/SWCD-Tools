@@ -279,7 +279,7 @@ class BermAnalysis:
         # add berm height field to berm fc
         if berm_height_field is None:
             berm_height_field = unique_field_name(berms, "height")
-            log(f"adding berm height field - {berm_height_field}")
+            log(f"adding berm height field '{berm_height_field}'")
 
             arcpy.management.AddField(berms, berm_height_field, "FLOAT")
             arcpy.management.AlterField(
