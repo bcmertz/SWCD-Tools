@@ -482,7 +482,7 @@ class BermAnalysis:
             out_dem = active_map.addDataFromPath(output_dem_path)
 
             if dem_layer:
-                log("setting symbology to layer")
+                log("updating output DEM symbology")
                 out_dem.symbology = dem_symbology
 
         # cleanup
