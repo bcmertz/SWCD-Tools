@@ -11,6 +11,7 @@
 
 import arcpy
 
+from helpers.features import unique_field_name
 from helpers.layers import get_oid
 from helpers.logging import log
 from helpers.parameter import raster_and_layer, sanitize, set_required_parameter
@@ -273,14 +274,14 @@ class BermAnalysis:
             arcpy.management.AddField(contour_output, "Contour", "DOUBLE")
 
         # add berm height field to berm fc
-        berm_height_field = "height"
-        if berm_height_field not in [f.name for f in arcpy.ListFields(berms)]:
-            arcpy.management.AddField(berms, berm_height_field, "FLOAT", field_precision=255, field_scale=2)
-        arcpy.management.AlterField(
-            in_table=berms,
-            field=berm_height_field,
-            new_field_alias=f"Berm Height ({berm_unit})",
-        )
+        if not berm_height_field:
+            berm_height_field = unique_field_name(berms, "height")
+            arcpy.management.AddField(berms, berm_height_field, "FLOAT")
+            arcpy.management.AlterField(
+                in_table=berms,
+                field=berm_height_field,
+                new_field_alias=f"Berm Height ({berm_unit})",
+            )
 
         # get OID field name for berm fc
         oid_field = get_oid(berms)
