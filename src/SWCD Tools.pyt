@@ -37,6 +37,7 @@ class Toolbox:
             StreamWidth,
             StreamElevation,
             GenerateCrossSections,
+            PolygonCenterline,
             CalculateEFH2,
             RunoffCurveNumber,
             StreamStats,
