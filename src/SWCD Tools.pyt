@@ -48,7 +48,6 @@ class Toolbox:
             LandscapePosition,
             VBET,
             TopographicWetness,
-            ContourTree,
             RelativeElevationModel,
             PotentialWetlands,
             TopographicPositionIndex,
