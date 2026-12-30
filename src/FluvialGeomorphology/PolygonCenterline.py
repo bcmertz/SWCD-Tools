@@ -12,7 +12,7 @@ import arcpy
 import numpy as np
 from scipy.spatial import Delaunay
 
-from helpers.geometry import bbox, fc_to_numpy_array, voronoi
+from helpers.geometry import bbox, fc_to_numpy_array, numpy_array_to_fc, voronoi
 from helpers.logging import log
 from helpers.parameter import validate_spatial_reference as validate
 from helpers.tool import empty_workspace, license, reload_module
@@ -35,7 +35,7 @@ class PolygonCenterline:
             datatype="GPFeatureLayer",
             parameterType="Required",
             direction="Input")
-        param0.filter.list = ["Polygon"]
+        # param0.filter.list = ["Polygon"]
 
         param1 = arcpy.Parameter(
             displayName="Connecting Edge Points",
@@ -86,98 +86,51 @@ class PolygonCenterline:
         edge_points = parameters[1].value
         output_file = parameters[2].valueAsText
 
-        # # # create scratch layers
-        # # log("create scratch layers")
-        # # scratch_edge = arcpy.CreateScratchName("edge_pts", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        #
-        # # # export polygon to scratch
-        # # log("export")
-        # # arcpy.management.CopyFeatures(edge_points, scratch_edge)
-        #
-        # # convert fc to numpy array
-        # log("converting input polygon feature class to numpy array")
-        # spatial_ref = arcpy.Describe(polygon).spatialReference
-        # _, np_arr = fc_to_numpy_array(polygon)
-        #
-        # # calculate bounding box and add it to the polygon numpy array
-        # log("finding polygon bounding box")
-        # box = bbox(np_arr)
-        # np_arr = np.concatenate((np_arr, box), axis=0)
-        #
-        # # find the delaunay triangulation
-        # log("calculating Delaunay triangulation")
-        # delaunay = Delaunay(np_arr)
-        #
-        # # find voronoi polygon array
-        # log("creating voronoi polygons from Delaunay triangulation")
-        # # if edge_points:
-        # #     _, edge_arr = fc_to_numpy_array(edge_points)
-        # #     vor_arr = voronoi(delaunay)
-        # # else:
-        # #     vor_arr = voronoi(delaunay)
-        # vor_arr = voronoi(delaunay)
-        # features = []
-        # for feature in vor_arr:
-        #     array = arcpy.Array([arcpy.Point(*coords) for coords in feature])
-        #     polyline = arcpy.Polyline(array, spatial_reference=spatial_ref)
-        #     features.append(polyline)
+        # # create scratch layers
+        # log("create scratch layers")
+        # scratch_edge = arcpy.CreateScratchName("edge_pts", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
+
+        # # export polygon to scratch
+        # log("export")
+        # arcpy.management.CopyFeatures(edge_points, scratch_edge)
+
+        # convert fc to numpy array
+        log("converting input polygon feature class to numpy array")
+        spatial_ref = arcpy.Describe(polygon).spatialReference
+        _, np_arr = fc_to_numpy_array(polygon)
+
+        # calculate bounding box and add it to the polygon numpy array
+        log("finding polygon bounding box")
+        box = bbox(np_arr)
+        np_arr = np.concatenate((np_arr, box), axis=0)
+
+        # find the delaunay triangulation
+        log("calculating Delaunay triangulation")
+        delaunay = Delaunay(np_arr)
+
+        # find voronoi polygon array
+        log("creating voronoi polygons from Delaunay triangulation")
+        # if edge_points:
+        #     _, edge_arr = fc_to_numpy_array(edge_points)
+        #     vor_arr = voronoi(delaunay)
+        # else:
+        #     vor_arr = voronoi(delaunay)
+        vor_arr = voronoi(delaunay)
+        features = []
+        for feature in vor_arr:
+            array = arcpy.Array([arcpy.Point(*coords) for coords in feature])
+            polyline = arcpy.Polyline(array, spatial_reference=spatial_ref)
+            features.append(polyline)
 
 
+        # create output fc from polygons
+        arcpy.management.CopyFeatures(features, output_file)
 
+        # add data
+        log("adding data")
+        active_map.addDataFromPath(output_file)
 
-        ####
-
-        # arcpy.da.NumPyArrayToFeatureClass(circum_centers, output_file, ["X","Y"], spatial_ref)
-
-
-        # TODO: handle multiple polygons / points
-
-        # create scratch layers
-        scratch_polygon = arcpy.CreateScratchName("polygon", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_vertices = arcpy.CreateScratchName("vertices", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_thiessen = arcpy.CreateScratchName("thiessen", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_line = arcpy.CreateScratchName("line", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_dissolve = arcpy.CreateScratchName("dissolve", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-        scratch_dangling = arcpy.CreateScratchName("dangling", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
-
-        # export polygon to scratch
-        log("export")
-        arcpy.management.CopyFeatures(polygon, scratch_polygon)
-
-
-        # densify
-        log("densify")
-        arcpy.edit.Densify(
-            in_features=scratch_polygon,
-            densification_method="DISTANCE",
-            distance="50 Meters",
-            max_deviation="0.1 Meters",
-        )
-
-        # polygon to vertices
-        log("feature vertices to points")
-        arcpy.management.FeatureVerticesToPoints(
-            in_features=scratch_polygon,
-            out_feature_class=scratch_vertices,
-            point_location="ALL"
-        )
-
-        # thiessen
-        log("thiessen")
-        arcpy.analysis.CreateThiessenPolygons(
-            in_features=scratch_vertices,
-            out_feature_class=scratch_thiessen,
-            fields_to_copy="ONLY_FID"
-        )
-
-        # polygon to line
-        log("polygon to line")
-        arcpy.management.PolygonToLine(
-            in_features=scratch_thiessen,
-            out_feature_class=scratch_line,
-            neighbor_option="IDENTIFY_NEIGHBORS"
-        )
-
+        return
 
 
 #################################################################
