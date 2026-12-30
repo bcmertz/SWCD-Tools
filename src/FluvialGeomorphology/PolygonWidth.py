@@ -1,6 +1,7 @@
 # --------------------------------------------------------------------------------
-# Name:        Stream Width
+# Name:        Polygon Width
 # Purpose:     This tool creates a raster represnting the width of an input polygon.
+#              It works by TODO
 #
 # License:     Contextual Copyleft AI (CCAI) License v1.0.
 #              Full license in LICENSE file.
@@ -27,17 +28,17 @@ from helpers.tool import setup_environment as setup
 from helpers.units import SPATIAL_UNITS, Distance
 
 
-class StreamWidth:
+class PolygonWidth:
     def __init__(self):
         """Define the tool (tool name is the name of the class)."""
-        self.label = "Stream Width"
-        self.description = "Calculate stream width raster"
+        self.label = "Polygon Width"
+        self.description = "Calculate polygon width raster"
         self.category = "Fluvial Geomorphology"
 
     def getParameterInfo(self):
         """Define parameter definitions"""
         param0 = arcpy.Parameter(
-            displayName="Stream Polygon",
+            displayName="Polygon",
             name="stream",
             datatype="GPFeatureLayer",
             parameterType="Required",
@@ -54,7 +55,7 @@ class StreamWidth:
         param1.controlCLSID = '{15F0D1C1-F783-49BC-8D16-619B8E92F668}'
 
         param2 = arcpy.Parameter(
-            displayName="Minimum stream width",
+            displayName="Minimum polygon width",
             name="threshold",
             datatype="GPLinearUnit",
             parameterType="Required",
@@ -92,11 +93,11 @@ class StreamWidth:
         linear_unit = SPATIAL_UNITS[active_map.spatialReference.linearUnitName].to_linear()
 
         # read in parameters
-        stream_polygon = parameters[0].valueAsText
+        polygon = parameters[0].valueAsText
         extent = parameters[1].value
-        min_stream_radius = Distance(parameters[2].valueAsText) / 2 # width to radius
-        output_unit = min_stream_radius.unit
-        min_circle_size = min_stream_radius.to_unit(linear_unit).length
+        min_radius = Distance(parameters[2].valueAsText) / 2 # width to radius
+        output_unit = min_radius.unit
+        min_circle_size = min_radius.to_unit(linear_unit).length
         conversion_factor = Distance(1, linear_unit).to_unit(output_unit).length
         output_file = parameters[3].valueAsText
 
@@ -106,27 +107,27 @@ class StreamWidth:
 
         # create scratch layers
         log("creating scratch layers")
-        scratch_stream_lines = arcpy.CreateScratchName("lines", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
+        scratch_polygon_lines = arcpy.CreateScratchName("lines", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
         scratch_distance = arcpy.CreateScratchName("distance", data_type="RasterDataset", workspace=arcpy.env.scratchFolder)
         scratch_points = arcpy.CreateScratchName("points", data_type="FeatureClass", workspace=arcpy.env.scratchGDB)
 
         # mask to polygon
-        log("masking analysis to stream polygon")
-        arcpy.env.mask = stream_polygon
+        log("masking analysis to polygon")
+        arcpy.env.mask = polygon
 
         # polygon to line
         log("converting polygon to line feature")
-        arcpy.management.PolygonToLine(stream_polygon, scratch_stream_lines)
+        arcpy.management.PolygonToLine(polygon, scratch_polygon_lines)
 
         # distance accumulation
         #
         # note - width unit will be in arcpy.env.outputCoordinateSystem linear_unit
         log("finding distances to edge")
         distance_raster = arcpy.sa.DistanceAccumulation(
-            in_source_data=scratch_stream_lines,
+            in_source_data=scratch_polygon_lines,
             distance_method="GEODESIC"
         )
-        # convert linear_unit to output unit given by user supplied minimum stream radius
+        # convert linear_unit to output unit given by user supplied minimum polygon radius
         distance_raster = distance_raster * conversion_factor
         distance_raster.save(scratch_distance)
 

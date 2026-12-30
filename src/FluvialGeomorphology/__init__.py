@@ -6,11 +6,13 @@
 #              Full license in LICENSE file.
 # --------------------------------------------------------------------------------
 
+from .BankfullWidth import BankfullWidth
 from .GenerateCrossSections import (
     GenerateCrossSections,
     generate_transects,
     transect_line,
 )
+from .PolygonWidth import PolygonWidth
 from .SpecificStreamPower import SpecificStreamPower
 from .StreambankDetection import StreambankDetection
 from .StreamCenterlineAdjuster import LeastAction
@@ -18,17 +20,17 @@ from .StreamElevation import StreamElevation
 from .StreamNetwork import StreamNetwork
 from .StreamPower import StreamPower
 from .StreamSlope import StreamSlope, calculate_slope
-from .StreamWidth import StreamWidth
 
 __all__ = [
+    "BankfullWidth",
     "GenerateCrossSections",
     "LeastAction",
+    "PolygonWidth",
     "SpecificStreamPower",
     "StreamElevation",
     "StreamNetwork",
     "StreamPower",
     "StreamSlope",
-    "StreamWidth",
     "StreambankDetection",
     "calculate_slope",
     "generate_transects",
