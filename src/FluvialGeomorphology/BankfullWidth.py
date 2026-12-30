@@ -1,6 +1,6 @@
 # --------------------------------------------------------------------------------
 # Name:        Bankfull Width
-# Purpose:     This tool finds the bankfull width of a stream.
+# Purpose:     This tool creates a raster representing the width of a bankfull area polygon.
 #
 # License:     Contextual Copyleft AI (CCAI) License v1.0.
 #              Full license in LICENSE file.
@@ -119,14 +119,14 @@ class BankfullWidth:
             Include_End_Points="END_POINTS",
             Add_Chainage_Fields="ADD_CHAINAGE",
             Distance_Field=None,
-            Distance_Method="PLANAR"
+            Distance_Method="PLANAR",
         )
 
         # create thiessen polygons
         log("creating voronoi polygons")
         arcpy.analysis.CreateThiessenPolygons(
             in_features=scratch_points,
-            out_feature_class=scratch_thiessen
+            out_feature_class=scratch_thiessen,
         )
 
         # clip polygons to bankfull polygon
@@ -135,7 +135,7 @@ class BankfullWidth:
             in_features=scratch_thiessen,
             clip_features=bankfull,
             out_feature_class=scratch_segments,
-            cluster_tolerance=None
+            cluster_tolerance=None,
         )
 
         # add width and area fields
@@ -191,4 +191,3 @@ class BankfullWidth:
         # cleanup
         log("deleting unneeded data")
         empty_workspace(arcpy.env.scratchGDB, keep=[])
-        empty_workspace(arcpy.env.scratchFolder, keep=[])

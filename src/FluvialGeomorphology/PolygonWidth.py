@@ -1,7 +1,6 @@
 # --------------------------------------------------------------------------------
 # Name:        Polygon Width
 # Purpose:     This tool creates a raster represnting the width of an input polygon.
-#              It works by TODO
 #
 # License:     Contextual Copyleft AI (CCAI) License v1.0.
 #              Full license in LICENSE file.
