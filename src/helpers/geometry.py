@@ -9,8 +9,13 @@
 import arcpy
 import numpy as np
 from numpy.lib.recfunctions import structured_to_unstructured as stu
+from numpy.lib.recfunctions import unstructured_to_structured as uts
 from scipy.spatial import Delaunay
 
+
+def is_structured(np_arr) -> bool:
+    "Return whether a numpy array is structured."
+    return np_arr.dtype.names is not None
 
 # modified from https://github.com/Dan-Patterson/numpy_geometry/blob/master/arcpro_npg/npg/npg/npg_arc_npg.py#L639
 def fc_to_numpy_array(in_fc):
@@ -30,6 +35,17 @@ def fc_to_numpy_array(in_fc):
     xy = stu(a)
     return a, xy
 
+def numpy_array_to_fc(np_arr, out_fc, spatial_ref, dtype=None):
+    if dtype is None:
+        dtype=np.dtype([('X', np.float64), ('Y', np.float64)])
+
+    if not is_structured(np_arr):
+        np_arr = uts(
+            arr=np_arr,
+            dtype=dtype,
+        )
+
+    arcpy.da.NumPyArrayToFeatureClass(np_arr, out_fc, ["X","Y"], spatial_ref)
 
 def bbox(arr):
     """Find bounding box of polygon represented by numpy.ndarr `arr`"""
